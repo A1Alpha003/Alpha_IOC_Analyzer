@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block topbar_title %}<i class="bi bi-bar-chart-line"></i> Analytics Dashboard{% endblock %}
+{% block topbar_actions %}
+  <a href="/export/csv" class="btn-outline-custom" style="text-decoration:none;">
+    <i class="bi bi-download"></i> Export CSV
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Stats -->
+<div class="row g-3 mb-4">
+  {% set stat_items = [
+    (stats.total,    'Total IOCs',     'database',            '#58a6ff', 'rgba(88,166,255,.15)'),
+    (stats.malicious,'Malicious',      'exclamation-triangle', '#f85149', 'rgba(248,81,73,.15)'),
+    (stats.suspicious,'Suspicious',   'question-circle',      '#d29922', 'rgba(210,153,34,.15)'),
+    (stats.clean,    'Clean',          'check-circle',         '#3fb950', 'rgba(63,185,80,.15)'),
+  ] %}
+  {% for num, label, icon, fg, bg in stat_items %}
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:{{ bg }};color:{{ fg }};">
+        <i class="bi bi-{{ icon }}"></i>
+      </div>
+      <div>
+        <div class="stat-num" style="color:{{ fg }};">{{ num }}</div>
+        <div class="stat-label">{{ label }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  <!-- Risk distribution pie -->
+  <div class="col-md-4">
+    <div class="card-dark" style="height:300px;">
+      <h5><i class="bi bi-pie-chart"></i> Risk Distribution</h5>
+      <canvas id="levelChart" style="max-height:220px;"></canvas>
+    </div>
+  </div>
+  <!-- IOC type bar -->
+  <div class="col-md-4">
+    <div class="card-dark" style="height:300px;">
+      <h5><i class="bi bi-bar-chart"></i> IOC Types</h5>
+      <canvas id="typeChart" style="max-height:220px;"></canvas>
+    </div>
+  </div>
+  <!-- Timeline -->
+  <div class="col-md-4">
+    <div class="card-dark" style="height:300px;">
+      <h5><i class="bi bi-graph-up"></i> Analysis Timeline</h5>
+      <canvas id="timelineChart" style="max-height:220px;"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Top risky -->
+<div class="card-dark">
+  <h5><i class="bi bi-fire"></i> Top 10 Highest Risk IOCs</h5>
+  {% if top_risky %}
+    <table class="tbl">
+      <thead>
+        <tr><th>#</th><th>IOC Value</th><th>Type</th><th>Risk Level</th><th>Score</th><th>Date</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in top_risky %}
+        <tr>
+          <td style="color:var(--muted);">{{ loop.index }}</td>
+          <td>
+            <a href="/analyze?ioc={{ r.value }}" class="mono" style="font-size:.8rem;">
+              {{ r.value[:50] }}{% if r.value|length > 50 %}…{% endif %}
+            </a>
+          </td>
+          <td><span style="color:var(--muted);font-size:.78rem;">{{ r.ioc_type }}</span></td>
+          <td><span class="risk-badge badge-{{ r.risk_level|lower }}">{{ r.level_icon() }} {{ r.risk_level }}</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="flex:1;background:var(--bg-dark);border-radius:3px;height:6px;min-width:60px;">
+                <div style="width:{{ r.risk_score }}%;height:100%;border-radius:3px;
+                  background:{% if r.risk_level=='Malicious' %}#f85149{% elif r.risk_level=='Suspicious' %}#d29922{% else %}#3fb950{% endif %};"></div>
+              </div>
+              <strong style="font-size:.85rem;">{{ r.risk_score }}</strong>
+            </div>
+          </td>
+          <td style="color:var(--muted);font-size:.75rem;">{{ r.created_at.strftime('%m/%d %H:%M') }}</td>
+          <td>
+            <a href="/analyze?ioc={{ r.value }}" style="color:var(--accent);font-size:.8rem;">
+              <i class="bi bi-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div style="text-align:center;padding:30px;color:var(--muted);">
+      <i class="bi bi-inbox" style="font-size:2rem;"></i>
+      <p style="margin-top:8px;font-size:.85rem;">No IOCs analyzed yet.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const levelData = {{ level_dist | safe }};
+const typeData  = {{ type_dist  | safe }};
+const tlData    = {{ timeline   | safe }};
+
+Chart.defaults.color = '#8b949e';
+Chart.defaults.borderColor = '#30363d';
+
+const COLORS = {
+  Malicious:  '#f85149',
+  Suspicious: '#d29922',
+  Clean:      '#3fb950',
+  Unknown:    '#8b949e',
+};
+const TYPE_COLORS = ['#58a6ff','#a78bfa','#3fb950','#f85149','#d29922','#fb923c'];
+
+// Risk pie
+if (levelData.length) {
+  new Chart(document.getElementById('levelChart'), {
+    type: 'doughnut',
+    data: {
+      labels: levelData.map(d => d.level),
+      datasets: [{
+        data: levelData.map(d => d.count),
+        backgroundColor: levelData.map(d => COLORS[d.level] || '#8b949e'),
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+      cutout: '65%',
+    }
+  });
+}
+
+// Type bar
+if (typeData.length) {
+  new Chart(document.getElementById('typeChart'), {
+    type: 'bar',
+    data: {
+      labels: typeData.map(d => d.type),
+      datasets: [{
+        data: typeData.map(d => d.count),
+        backgroundColor: typeData.map((_, i) => TYPE_COLORS[i % TYPE_COLORS.length]),
+        borderRadius: 4,
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: '#30363d' }, ticks: { stepSize: 1 } }
+      }
+    }
+  });
+}
+
+// Timeline
+if (tlData.length) {
+  new Chart(document.getElementById('timelineChart'), {
+    type: 'line',
+    data: {
+      labels: tlData.map(d => d.date),
+      datasets: [{
+        data: tlData.map(d => d.count),
+        borderColor: '#58a6ff',
+        backgroundColor: 'rgba(88,166,255,.1)',
+        fill: true, tension: 0.4,
+        pointRadius: 3,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 10 } } },
+        y: { grid: { color: '#30363d' }, ticks: { stepSize: 1 } }
+      }
+    }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block title %}History{% endblock %}
+{% block topbar_title %}<i class="bi bi-clock-history"></i> Analysis History{% endblock %}
+{% block topbar_actions %}
+  <a href="/export/csv" class="btn-outline-custom" style="text-decoration:none;">
+    <i class="bi bi-file-earmark-spreadsheet"></i> CSV
+  </a>
+  <a href="/export/json" class="btn-outline-custom" style="text-decoration:none;">
+    <i class="bi bi-file-earmark-code"></i> JSON
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card-dark mb-3">
+  <form method="get" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+    <div style="flex:1;min-width:180px;">
+      <label style="font-size:.75rem;color:var(--muted);display:block;margin-bottom:4px;">Search IOC</label>
+      <input name="q" value="{{ search }}" class="form-ctrl" placeholder="Search…" style="height:36px;padding:6px 10px;" />
+    </div>
+    <div style="min-width:120px;">
+      <label style="font-size:.75rem;color:var(--muted);display:block;margin-bottom:4px;">IOC Type</label>
+      <select name="type" class="form-ctrl" style="height:36px;padding:4px 10px;">
+        <option value="">All Types</option>
+        {% for t in ['ip','domain','url','hash_md5','hash_sha1','hash_sha256','email'] %}
+          <option value="{{ t }}" {% if ioc_type==t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="min-width:120px;">
+      <label style="font-size:.75rem;color:var(--muted);display:block;margin-bottom:4px;">Risk Level</label>
+      <select name="level" class="form-ctrl" style="height:36px;padding:4px 10px;">
+        <option value="">All Levels</option>
+        {% for l in ['Malicious','Suspicious','Clean','Unknown'] %}
+          <option value="{{ l }}" {% if level==l %}selected{% endif %}>{{ l }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn-primary-custom" style="height:36px;padding:6px 18px;">
+      <i class="bi bi-funnel"></i> Filter
+    </button>
+    <a href="/history" class="btn-outline-custom" style="text-decoration:none;height:36px;padding:6px 14px;display:inline-flex;align-items:center;">
+      Clear
+    </a>
+  </form>
+</div>
+
+<!-- Table -->
+<div class="card-dark">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <h5 style="margin:0;"><i class="bi bi-table"></i> Records
+      <span style="color:var(--muted);font-weight:400;">({{ pagination.total }})</span>
+    </h5>
+  </div>
+
+  {% if pagination.items %}
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>ID</th><th>IOC Value</th><th>Type</th>
+          <th>Risk Level</th><th>Score</th><th>Tags</th>
+          <th>Date</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in pagination.items %}
+        <tr id="row-{{ r.id }}">
+          <td style="color:var(--muted);">#{{ r.id }}</td>
+          <td>
+            <a href="/analyze?ioc={{ r.value }}" class="mono" style="font-size:.78rem;">
+              {{ r.value[:45] }}{% if r.value|length > 45 %}…{% endif %}
+            </a>
+          </td>
+          <td><span style="color:var(--muted);font-size:.78rem;">{{ r.ioc_type }}</span></td>
+          <td><span class="risk-badge badge-{{ r.risk_level|lower }}">{{ r.level_icon() }} {{ r.risk_level }}</span></td>
+          <td><strong>{{ r.risk_score }}</strong></td>
+          <td>
+            {% for tag in r.tag_list()[:2] %}
+              <span class="tag" style="font-size:.65rem;">{{ tag }}</span>
+            {% endfor %}
+          </td>
+          <td style="color:var(--muted);font-size:.75rem;white-space:nowrap;">
+            {{ r.created_at.strftime('%Y-%m-%d %H:%M') }}
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;">
+              <a href="/analyze?ioc={{ r.value }}" title="View" style="color:var(--accent);">
+                <i class="bi bi-eye"></i>
+              </a>
+              <button onclick="deleteRecord({{ r.id }})" title="Delete"
+                style="background:none;border:none;color:var(--muted);cursor:pointer;padding:0 4px;">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <!-- Pagination -->
+    {% if pagination.pages > 1 %}
+    <div style="display:flex;justify-content:center;align-items:center;gap:4px;margin-top:16px;">
+      {% if pagination.has_prev %}
+        <a href="?page={{ pagination.prev_num }}&type={{ ioc_type }}&level={{ level }}&q={{ search }}"
+           class="btn-outline-custom" style="padding:5px 12px;text-decoration:none;">‹</a>
+      {% endif %}
+      {% for p in pagination.iter_pages(left_edge=1,right_edge=1,left_current=2,right_current=2) %}
+        {% if p %}
+          <a href="?page={{ p }}&type={{ ioc_type }}&level={{ level }}&q={{ search }}"
+             class="btn-outline-custom" style="padding:5px 12px;text-decoration:none;
+             {% if p==pagination.page %}border-color:var(--accent);color:var(--accent);{% endif %}">
+            {{ p }}
+          </a>
+        {% else %}
+          <span style="color:var(--muted);padding:0 4px;">…</span>
+        {% endif %}
+      {% endfor %}
+      {% if pagination.has_next %}
+        <a href="?page={{ pagination.next_num }}&type={{ ioc_type }}&level={{ level }}&q={{ search }}"
+           class="btn-outline-custom" style="padding:5px 12px;text-decoration:none;">›</a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+  {% else %}
+    <div style="text-align:center;padding:50px;color:var(--muted);">
+      <i class="bi bi-inbox" style="font-size:2.5rem;"></i>
+      <p style="margin-top:12px;">No records match your filters.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function deleteRecord(id) {
+  if (!confirm('Delete this IOC record?')) return;
+  const res = await fetch(`/api/ioc/${id}`, { method: 'DELETE' });
+  if (res.ok) {
+    document.getElementById(`row-${id}`).remove();
+  }
+}
+</script>
+{% endblock %}

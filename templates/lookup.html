@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}IOC Lookup{% endblock %}
+{% block topbar_title %}<i class="bi bi-search"></i> IOC Lookup{% endblock %}
+
+{% block content %}
+<div style="max-width:640px;margin:0 auto;">
+  <div class="card-dark mb-3">
+    <h5><i class="bi bi-search"></i> Analyze a Single IOC</h5>
+    <p style="color:var(--muted);font-size:.85rem;margin-bottom:16px;">
+      Enter an IP address, domain, URL, file hash (MD5/SHA1/SHA256), or email address.
+    </p>
+    <form action="/analyze" method="get">
+      <div class="mb-3">
+        <label style="font-size:.82rem;color:var(--muted);display:block;margin-bottom:6px;">IOC Value</label>
+        <input name="ioc" id="iocInput" class="form-ctrl mono"
+               placeholder="e.g. 8.8.8.8, malware.com, https://evil.ru/pay, d41d8cd98f…"
+               autofocus required />
+        <div id="typeDetect" style="margin-top:6px;font-size:.75rem;color:var(--muted);min-height:16px;"></div>
+      </div>
+      <button type="submit" class="btn-primary-custom" style="width:100%;">
+        <i class="bi bi-shield-check"></i> Run Analysis
+      </button>
+    </form>
+  </div>
+
+  <div class="card-dark">
+    <h5>Examples</h5>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      {% set examples = [
+        ('IP Address','8.8.8.8','hdd-network'),
+        ('Domain','malware-test.com','globe'),
+        ('URL','https://phishing-example.ru/login','link-45deg'),
+        ('SHA256','e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855','file-earmark-binary'),
+        ('MD5','d41d8cd98f00b204e9800998ecf8427e','file-earmark-binary'),
+      ] %}
+      {% for label, val, icon in examples %}
+      <a href="/analyze?ioc={{ val }}"
+         style="display:flex;align-items:center;gap:10px;padding:8px 10px;
+                border-radius:6px;border:1px solid var(--border);
+                background:var(--bg-dark);color:var(--text);text-decoration:none;
+                font-size:.82rem;transition:border-color .15s;"
+         onmouseover="this.style.borderColor='var(--accent)'"
+         onmouseout="this.style.borderColor='var(--border)'">
+        <i class="bi bi-{{ icon }}" style="color:var(--accent);font-size:.9rem;"></i>
+        <span style="color:var(--muted);min-width:80px;">{{ label }}</span>
+        <span class="mono" style="color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ val }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const input = document.getElementById('iocInput');
+const detect = document.getElementById('typeDetect');
+const ipRe     = /^(\d{1,3}\.){3}\d{1,3}$/;
+const urlRe    = /^(https?|ftp):\/\//i;
+const md5Re    = /^[a-f0-9]{32}$/i;
+const sha1Re   = /^[a-f0-9]{40}$/i;
+const sha256Re = /^[a-f0-9]{64}$/i;
+const domainRe = /^(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+const emailRe  = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function detectType(v) {
+  if (!v) return '';
+  if (emailRe.test(v)) return '📧 Email';
+  if (urlRe.test(v))   return '🔗 URL';
+  if (ipRe.test(v))    return '🌐 IP Address';
+  if (sha256Re.test(v)) return '🔑 SHA256 Hash';
+  if (sha1Re.test(v))  return '🔑 SHA1 Hash';
+  if (md5Re.test(v))   return '🔑 MD5 Hash';
+  if (domainRe.test(v)) return '🌍 Domain';
+  return '❓ Unknown type';
+}
+
+input.addEventListener('input', () => {
+  detect.textContent = detectType(input.value.trim());
+});
+</script>
+{% endblock %}

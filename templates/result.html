@@ -1,0 +1,699 @@
+{% extends 'base.html' %}
+{% block title %}Result — {{ record.value[:30] }}{% endblock %}
+{% block topbar_title %}<i class="bi bi-shield-check"></i> Cyber Threat Analysis Result{% endblock %}
+{% block topbar_actions %}
+  <a href="/export/stix/{{ record.id }}" class="btn-primary-custom" style="text-decoration:none; background: linear-gradient(135deg, #10b981, #059669);">
+    <i class="bi bi-file-earmark-code"></i> Export STIX 2.1
+  </a>
+  <a href="/lookup" class="btn-outline-custom" style="text-decoration:none;">
+    <i class="bi bi-arrow-left"></i> New Lookup
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Master Risk Banner -->
+<div class="card-dark mb-4" style="
+  border-left: 5px solid
+  {% if record.risk_level=='Malicious' %}#f85149
+  {% elif record.risk_level=='Suspicious' %}#d29922
+  {% elif record.risk_level=='Clean' %}#3fb950
+  {% else %}#8b949e{% endif %};
+  background: linear-gradient(135deg, rgba(22, 27, 34, 0.5) 0%, rgba(9, 13, 22, 0.8) 100%);">
+
+  <div class="d-flex flex-wrap align-items-center gap-4">
+    <!-- Score Ring -->
+    <div style="text-align:center;min-width:120px;">
+      {% set score = record.risk_score %}
+      {% set r = 46 %}
+      {% set circ = 2 * 3.14159 * r %}
+      {% set pct = score / 100 %}
+      {% set dash = pct * circ %}
+      {% if record.risk_level=='Malicious' %}{% set col = '#f85149' %}
+      {% elif record.risk_level=='Suspicious' %}{% set col = '#d29922' %}
+      {% elif record.risk_level=='Clean' %}{% set col = '#3fb950' %}
+      {% else %}{% set col = '#8b949e' %}{% endif %}
+      <div class="score-ring">
+        <svg viewBox="0 0 100 100" width="120" height="120">
+          <circle cx="50" cy="50" r="{{ r }}" fill="none" stroke="#21262d" stroke-width="8"/>
+          <circle cx="50" cy="50" r="{{ r }}" fill="none" stroke="{{ col }}" stroke-width="8"
+            stroke-dasharray="{{ dash }} {{ circ }}"
+            stroke-linecap="round" style="filter: drop-shadow(0px 0px 4px {{ col }}80);"/>
+        </svg>
+        <div class="score-label">
+          <span style="font-size:1.45rem;font-weight:800;color:{{ col }};">{{ score }}</span>
+          <span style="font-size:.65rem;color:var(--muted);font-weight:600;">RISK SCORE</span>
+        </div>
+      </div>
+      <div style="margin-top:6px;">
+        <span class="risk-badge badge-{{ record.risk_level|lower }}">
+          {{ record.level_icon() }} {{ record.risk_level }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Metadata Details -->
+    <div style="flex:1;min-width:200px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:.72rem;color:var(--accent);font-weight:700;background:rgba(88,166,255,.15);
+              border:1px solid rgba(88,166,255,.3);border-radius:4px;padding:2px 8px;letter-spacing:.05em;">
+          {{ record.ioc_type|upper }}
+        </span>
+        {% if cached %}
+          <span style="font-size:.72rem;color:#d29922;font-weight:700;background:rgba(210,153,34,.15);
+                border:1px solid rgba(210,153,34,.3);border-radius:4px;padding:2px 8px;letter-spacing:.05em;">
+            ⚡ CACHED
+          </span>
+        {% endif %}
+      </div>
+      <div class="mono" style="font-size:1.2rem;font-weight:700;word-break:break-all;margin:12px 0 8px;color:#fff;">
+        {{ record.value }}
+      </div>
+      <p style="color:var(--text);font-size:.9rem;line-height:1.5;margin:0 0 12px;">{{ record.summary }}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;">
+        {% for tag in record.tag_list() %}
+          <span class="tag" style="background:rgba(124,58,237,.15);color:#c084fc;border:1px solid rgba(124,58,237,.3);">{{ tag }}</span>
+        {% endfor %}
+        {% if not record.tag_list() %}
+          <span class="tag" style="background:rgba(139,148,158,.1);color:var(--muted);border:none;">no tags</span>
+        {% endif %}
+      </div>
+      <div style="margin-top:12px;font-size:.75rem;color:var(--muted);">
+        <i class="bi bi-clock-history"></i> Analyzed on {{ record.created_at.strftime('%Y-%m-%d %H:%M') }} UTC
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CVE Vulnerability Intelligence Pane -->
+{% if record.ioc_type == 'cve' and cve.get('found') %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card-dark h-100" style="border-color: rgba(248,81,73,.3);">
+      <h5><i class="bi bi-shield-exclamation text-danger"></i> Exploit Vulnerability Status</h5>
+      
+      {% if cve.get('in_cisa_kev') %}
+        <div style="background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.3);border-radius:8px;padding:14px;margin-bottom:16px;">
+          <h6 class="text-danger mb-2" style="font-weight:700;display:flex;align-items:center;gap:6px;">
+            <i class="bi bi-fire animate-pulse"></i> KNOWN EXPLOITED VULNERABILITY (CISA KEV)
+          </h6>
+          <p style="font-size:.84rem;color:var(--text);margin:0;line-height:1.5;">
+            This vulnerability is actively being exploited in the wild by threat actors to execute cyber attacks. Immediate patching is highly recommended.
+          </p>
+        </div>
+      {% else %}
+        <div style="background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);border-radius:8px;padding:14px;margin-bottom:16px;">
+          <h6 style="color:#3fb950;font-weight:700;" class="mb-1">
+            <i class="bi bi-check-circle"></i> NOT LISTED IN CISA KEV
+          </h6>
+          <p style="font-size:.82rem;color:var(--muted);margin:0;">
+            No active wild exploitation reports have registered this CVE in CISA's catalog at this time.
+          </p>
+        </div>
+      {% endif %}
+
+      <div class="kv"><span class="key">Vendor Project</span><strong>{{ cve.get('vendor', 'Unknown') }}</strong></div>
+      <div class="kv"><span class="key">Product / Asset</span><strong>{{ cve.get('product', 'Unknown') }}</strong></div>
+      <div class="kv"><span class="key">Vulnerability Name</span><span>{{ cve.get('vulnerability_name', 'Unknown') }}</span></div>
+      <div class="kv"><span class="key">Date Added (Wild)</span><span>{{ cve.get('date_added', '-') }}</span></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <h5><i class="bi bi-graph-up-arrow text-accent"></i> EPSS Exploit Prediction Model</h5>
+      <p style="color:var(--muted);font-size:.82rem;line-height:1.4;margin-bottom:16px;">
+        The Exploit Prediction Scoring System (EPSS) estimates the probability that a vulnerability will be exploited in the next 30 days.
+      </p>
+
+      {% set epss = cve.get('epss_score', 0.0) %}
+      {% set epss_pct = cve.get('epss_percentile', 0.0) %}
+      
+      <div style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:.82rem;">
+          <span style="color:var(--text);">EPSS Exploit Probability</span>
+          <strong style="color:var(--accent);">{{ epss|round(3) }}%</strong>
+        </div>
+        <div style="height:8px;background:var(--bg-dark);border-radius:4px;">
+          <div style="width:{{ epss }}%;height:100%;background:var(--accent);border-radius:4px;"></div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:.82rem;">
+          <span style="color:var(--text);">Exploitation Percentile</span>
+          <strong style="color:#a78bfa;">{{ epss_pct|round(1) }}%</strong>
+        </div>
+        <div style="height:8px;background:var(--bg-dark);border-radius:4px;">
+          <div style="width:{{ epss_pct }}%;height:100%;background:#a78bfa;border-radius:4px;"></div>
+        </div>
+        <p style="font-size:.72rem;color:var(--muted);margin-top:4px;">
+          This CVE is more likely to be exploited than {{ epss_pct|round(1) }}% of all known vulnerabilities.
+        </p>
+      </div>
+
+      <div class="source-card" style="padding:10px 14px;font-size:.8rem;background:var(--bg-dark);">
+        <strong style="color:#fff;">Description:</strong>
+        <p style="margin:4px 0 0;line-height:1.5;color:var(--muted);">{{ cve.get('description', 'No descriptive details returned.') }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Network Passive Recon (DNS & RDAP) -->
+{% if record.ioc_type in ('domain', 'ip') %}
+<div class="row g-3 mb-4">
+  {% if record.ioc_type == 'domain' and dns.get('found') != False %}
+    <div class="col-lg-6">
+      <div class="card-dark h-100">
+        <h5><i class="bi bi-globe text-accent"></i> DNS Passive Reconnaissance</h5>
+        <p style="color:var(--muted);font-size:.82rem;margin-bottom:14px;">
+          Passive DNS query returned these active records from Cloudflare DNS:
+        </p>
+        <div style="max-height:240px;overflow-y:auto;padding-right:4px;">
+          {% for rtype, rdatas in dns.items() %}
+            {% if rdatas %}
+              <div class="mb-3">
+                <span class="tag" style="background:rgba(88,166,255,.15);color:var(--accent);margin:0 0 6px;">{{ rtype }} Records</span>
+                <div style="display:flex;flex-direction:column;gap:4px;margin-left:8px;">
+                  {% for val in rdatas %}
+                    <div class="mono" style="font-size:.8rem;color:var(--text);word-break:break-all;">{{ val }}</div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if rdap.get('found') %}
+    <div class="col-lg-6">
+      <div class="card-dark h-100">
+        <h5><i class="bi bi-file-earmark-person text-accent"></i> Registry Ownership (RDAP / Whois)</h5>
+        <p style="color:var(--muted);font-size:.82rem;margin-bottom:14px;">
+          Registration details parsed from regional RDAP bootstrap directory services:
+        </p>
+        
+        <div class="kv"><span class="key">Handle / Object Name</span><strong class="mono">{{ rdap.get('name', '-') }}</strong></div>
+        <div class="kv"><span class="key">Registrar Company</span><strong>{{ rdap.get('registrar', 'Unknown') }}</strong></div>
+        <div class="kv"><span class="key">Registration Date</span><span>{{ rdap.get('created', 'Unknown') }}</span></div>
+        <div class="kv"><span class="key">Expiration Date</span><span>{{ rdap.get('expired', 'Unknown') }}</span></div>
+        <div class="kv"><span class="key">ASN / Network Handle</span><span class="mono">{{ rdap.get('asn', '-') }}</span></div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Mapped Threat Relationship Graph & MITRE ATT&CK -->
+<div class="row g-3 mb-4">
+  <!-- Interactive Radial Relationship Graph -->
+  <div class="col-lg-7">
+    <div class="card-dark h-100" style="padding-bottom:10px;">
+      <h5><i class="bi bi-diagram-3 text-accent"></i> Threat Relationship Intel Graph</h5>
+      <p style="color:var(--muted);font-size:.82rem;margin-bottom:10px;">
+        Visual mapping of the indicator linked to active cyber threat intelligence objects.
+      </p>
+      
+      <!-- Radial SVG Graph Wrapper -->
+      <div style="background:var(--bg-dark);border:1px solid var(--border);border-radius:10px;overflow:hidden;position:relative;height:340px;">
+        <svg id="threatGraph" width="100%" height="100%" viewBox="0 0 500 360" style="background:#05070e;">
+          <!-- Relationships (Lines) -->
+          <g id="graphLines" stroke="rgba(88, 166, 255, 0.2)" stroke-width="2" stroke-dasharray="3,3"></g>
+          <!-- Nodes (Glow Circles & Labels) -->
+          <g id="graphNodes"></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- MITRE ATT&CK Mapping Grid -->
+  <div class="col-lg-5">
+    <div class="card-dark h-100">
+      <h5><i class="bi bi-grid-3x3 text-accent"></i> MITRE ATT&CK Mapping</h5>
+      <p style="color:var(--muted);font-size:.82rem;margin-bottom:16px;">
+        Mappable tactics and techniques mapped according to the indicator classification.
+      </p>
+
+      {% if mitre %}
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          {% for m in mitre %}
+            <div style="background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.25);border-radius:8px;padding:12px;display:flex;gap:12px;align-items:center;">
+              <div style="background:rgba(124,58,237,.15);color:#c084fc;width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;flex-shrink:0;">
+                {{ m.tactic_id }}
+              </div>
+              <div style="flex:1;">
+                <div style="font-size:.65rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em;">TACTIC: {{ m.tactic_name }}</div>
+                <div style="font-size:.85rem;font-weight:700;color:#fff;margin-top:2px;">{{ m.technique_name }}</div>
+                <div class="mono" style="font-size:.72rem;color:var(--accent);margin-top:2px;">Technique: {{ m.technique_id }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="text-align:center;padding:50px 20px;color:var(--muted);">
+          <i class="bi bi-layout-three-columns" style="font-size:2rem;color:var(--border);"></i>
+          <p style="margin-top:8px;font-size:.8rem;">No active mappings available for low-risk or clean indicators.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Source Enrichment Intelligence Summary -->
+<div class="row g-3 mb-4">
+  <!-- VirusTotal -->
+  <div class="col-md-6 col-lg-3">
+    <div class="source-card h-100">
+      <div class="source-header">
+        <span style="font-size:1.2rem;">🛡️</span>
+        <strong style="font-size:.9rem;">VirusTotal</strong>
+        {% if vt.get('found') %}
+          <span class="tag" style="margin-left:auto;background:rgba(88,166,255,.1);">Found</span>
+        {% elif vt.get('no_key') %}
+          <span class="tag" style="margin-left:auto;background:rgba(139,148,158,.1);color:var(--muted);">No Key</span>
+        {% else %}
+          <span class="tag" style="margin-left:auto;background:rgba(63,185,80,.1);color:#3fb950;">Not Found</span>
+        {% endif %}
+      </div>
+      {% if vt.get('found') %}
+        <div class="kv"><span class="key">Malicious</span>
+          <strong style="color:{% if vt.malicious > 0 %}#f85149{% else %}var(--text){% endif %};">
+            {{ vt.get('malicious', 0) }}
+          </strong></div>
+        <div class="kv"><span class="key">Suspicious</span>
+          <strong style="color:{% if vt.suspicious > 0 %}#d29922{% else %}var(--text){% endif %};">
+            {{ vt.get('suspicious', 0) }}
+          </strong></div>
+        <div class="kv"><span class="key">Harmless</span><span>{{ vt.get('harmless', 0) }}</span></div>
+        <div class="kv"><span class="key">Undetected</span><span>{{ vt.get('undetected', 0) }}</span></div>
+        {% if vt.get('country') %}
+          <div class="kv"><span class="key">Country</span><span>{{ vt.country }}</span></div>
+        {% endif %}
+        {% if vt.get('owner') %}
+          <div class="kv"><span class="key">Owner</span><span style="font-size:.72rem;">{{ vt.owner[:22] }}</span></div>
+        {% endif %}
+        {% if vt.get('type') %}
+          <div class="kv"><span class="key">File Type</span><span>{{ vt.type }}</span></div>
+        {% endif %}
+      {% else %}
+        <p style="color:var(--muted);font-size:.8rem;margin:8px 0 0;line-height:1.4;">
+          {% if vt.get('no_key') %}Add a VirusTotal API key in Settings.
+          {% else %}No data returned.{% endif %}
+        </p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- AbuseIPDB -->
+  <div class="col-md-6 col-lg-3">
+    <div class="source-card h-100">
+      <div class="source-header">
+        <span style="font-size:1.2rem;">🚫</span>
+        <strong style="font-size:.9rem;">AbuseIPDB</strong>
+        {% if abuse.get('found') %}
+          <span class="tag" style="margin-left:auto;background:rgba(88,166,255,.1);">Found</span>
+        {% else %}
+          <span class="tag" style="margin-left:auto;background:rgba(139,148,158,.1);color:var(--muted);">
+            {% if abuse.get('no_key') %}No Key{% else %}N/A{% endif %}
+          </span>
+        {% endif %}
+      </div>
+      {% if abuse.get('found') %}
+        {% set conf = abuse.abuseConfidenceScore %}
+        <div class="kv">
+          <span class="key">Confidence</span>
+          <strong style="color:{% if conf >= 75 %}#f85149{% elif conf >= 25 %}#d29922{% else %}#3fb950{% endif %};">
+            {{ conf }}%
+          </strong>
+        </div>
+        <div class="kv"><span class="key">Reports</span><span>{{ abuse.get('totalReports', 0) }}</span></div>
+        <div class="kv"><span class="key">Country</span><span>{{ abuse.get('countryCode', '-') }}</span></div>
+        <div class="kv"><span class="key">ISP</span><span style="font-size:.72rem;">{{ abuse.get('isp', '-')[:22] }}</span></div>
+        <div class="kv"><span class="key">Usage</span><span style="font-size:.72rem;">{{ abuse.get('usageType', '-') }}</span></div>
+        <div class="kv"><span class="key">Whitelisted</span>
+          <span style="color:{% if abuse.isWhitelisted %}#3fb950{% else %}var(--text){% endif %};">
+            {{ 'Yes' if abuse.isWhitelisted else 'No' }}
+          </span>
+        </div>
+      {% else %}
+        <p style="color:var(--muted);font-size:.8rem;margin:8px 0 0;line-height:1.4;">
+          {% if abuse.get('no_key') %}Add AbuseIPDB key in Settings.<br>Only available for IP addresses.
+          {% elif record.ioc_type != 'ip' %}Only available for IP addresses.
+          {% else %}No data returned.{% endif %}
+        </p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- AlienVault OTX -->
+  <div class="col-md-6 col-lg-3">
+    <div class="source-card h-100">
+      <div class="source-header">
+        <span style="font-size:1.2rem;">📡</span>
+        <strong style="font-size:.9rem;">AlienVault OTX</strong>
+        {% if otx.get('found') %}
+          <span class="tag" style="margin-left:auto;background:rgba(88,166,255,.1);">Found</span>
+        {% else %}
+          <span class="tag" style="margin-left:auto;background:rgba(139,148,158,.1);color:var(--muted);">Not Found</span>
+        {% endif %}
+      </div>
+      {% if otx.get('found') %}
+        <div class="kv">
+          <span class="key">Pulse Count</span>
+          <strong style="color:{% if otx.pulse_count > 0 %}#f85149{% else %}#3fb950{% endif %};">
+            {{ otx.get('pulse_count', 0) }}
+          </strong>
+        </div>
+        <div class="kv"><span class="key">Reputation</span><span>{{ otx.get('reputation', 0) }}</span></div>
+        {% if otx.get('pulses') %}
+          <div style="margin-top:8px;">
+            <div style="font-size:.72rem;color:var(--muted);margin-bottom:4px;">Top Pulses</div>
+            {% for p in otx.pulses[:2] %}
+              <div style="font-size:.72rem;color:var(--text);padding:3px 0;
+                   border-bottom:1px solid var(--border);word-break:break-all;">{{ p[:35] }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <p style="color:var(--muted);font-size:.8rem;margin:8px 0 0;line-height:1.4;">No OTX pulses found. Works without an API key.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- URLhaus -->
+  <div class="col-md-6 col-lg-3">
+    <div class="source-card h-100">
+      <div class="source-header">
+        <span style="font-size:1.2rem;">☣️</span>
+        <strong style="font-size:.9rem;">URLhaus</strong>
+        {% if urlhaus.get('found') %}
+          <span class="tag" style="margin-left:auto;background:rgba(248,81,73,.1);color:#f85149;">Listed</span>
+        {% else %}
+          <span class="tag" style="margin-left:auto;background:rgba(63,185,80,.1);color:#3fb950;">Not Listed</span>
+        {% endif %}
+      </div>
+      {% if urlhaus.get('found') %}
+        <div class="kv"><span class="key">URL Count</span><strong style="color:#f85149;">{{ urlhaus.get('url_count',0) }}</strong></div>
+        <div class="kv">
+          <span class="key">Active</span>
+          <span style="color:{% if urlhaus.blacklisted %}#f85149{% else %}#3fb950{% endif %};">
+            {{ 'Yes' if urlhaus.blacklisted else 'No' }}
+          </span>
+        </div>
+        {% if urlhaus.get('tags') %}
+          <div style="margin-top:8px;">
+            {% for t in urlhaus.tags[:4] %}
+              <span class="tag" style="background:rgba(248,81,73,.1);color:#f85149;">{{ t }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <p style="color:var(--muted);font-size:.8rem;margin:8px 0 0;line-height:1.4;">Not found in URLhaus database. No key needed.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Signature Mappings Workspace (YARA/Sigma Rules) -->
+{% if yara_sigma.get('yara') or yara_sigma.get('sigma') %}
+<div class="card-dark mb-4">
+  <h5><i class="bi bi-file-earmark-binary text-accent"></i> Actionable Host & Network Detection Rules</h5>
+  <p style="color:var(--muted);font-size:.82rem;margin-bottom:14px;">
+    YARA and Sigma signature templates automatically generated according to this threat indicator.
+  </p>
+
+  <ul class="nav nav-tabs mb-3" id="signatureTabs" role="tablist" style="border-bottom-color: var(--border);">
+    {% if yara_sigma.get('yara') %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active text-white" id="yara-tab" data-bs-toggle="tab" data-bs-target="#yara-pane" type="button" role="tab" style="background:transparent;border:none;border-bottom: 2px solid var(--accent);">YARA Rule (Host-based)</button>
+      </li>
+    {% endif %}
+    {% if yara_sigma.get('sigma') %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link text-white" id="sigma-tab" data-bs-toggle="tab" data-bs-target="#sigma-pane" type="button" role="tab" style="background:transparent;border:none;">Sigma Rule (Network SIEM)</button>
+      </li>
+    {% endif %}
+  </ul>
+  
+  <div class="tab-content" id="signatureTabContent">
+    {% if yara_sigma.get('yara') %}
+      <div class="tab-pane fade show active" id="yara-pane" role="tabpanel" tabindex="0">
+        <div style="position:relative;">
+          <pre class="form-ctrl mono" style="font-size:.78rem;background:var(--bg-dark);padding:14px;border-radius:8px;max-height:220px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;">{{ yara_sigma.yara }}</pre>
+          <button onclick="copyRule('{{ yara_sigma.yara|replace('\n', '\\n')|replace("'", "\\'") }}')" class="btn-outline-custom" style="position:absolute;top:10px;right:10px;padding:4px 10px;font-size:.7rem;">
+            <i class="bi bi-clipboard"></i> Copy
+          </button>
+        </div>
+      </div>
+    {% endif %}
+    {% if yara_sigma.get('sigma') %}
+      <div class="tab-pane fade" id="sigma-pane" role="tabpanel" tabindex="0">
+        <div style="position:relative;">
+          <pre class="form-ctrl mono" style="font-size:.78rem;background:var(--bg-dark);padding:14px;border-radius:8px;max-height:220px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;">{{ yara_sigma.sigma }}</pre>
+          <button onclick="copyRule('{{ yara_sigma.sigma|replace('\n', '\\n')|replace("'", "\\'") }}')" class="btn-outline-custom" style="position:absolute;top:10px;right:10px;padding:4px 10px;font-size:.7rem;">
+            <i class="bi bi-clipboard"></i> Copy
+          </button>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Bottom Action Actions -->
+<div class="d-flex gap-2 flex-wrap mb-2">
+  <a href="/analyze?ioc={{ record.value }}" class="btn-outline-custom" style="text-decoration:none;">
+    <i class="bi bi-arrow-clockwise"></i> Re-analyze (Fresh)
+  </a>
+  <a href="/history" class="btn-outline-custom" style="text-decoration:none;">
+    <i class="bi bi-clock-history"></i> Analysis Log
+  </a>
+  <button onclick="copyToClipboard('{{ record.value }}')" class="btn-outline-custom">
+    <i class="bi bi-clipboard"></i> Copy Value
+  </button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyToClipboard(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    alert('IOC Value copied to clipboard!');
+  });
+}
+
+function copyRule(ruleText) {
+  navigator.clipboard.writeText(ruleText).then(() => {
+    alert('Rule template copied to clipboard!');
+  });
+}
+
+// ── Interactive SVG Relationship Graph Data Mapping ─────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  const iocValue = "{{ record.value[:30] }}";
+  const iocType  = "{{ record.ioc_type }}";
+  const riskLevel = "{{ record.risk_level }}";
+  
+  // Extract parameters for SVG Graph mapping
+  const nodes = [];
+  const lines = [];
+
+  // Central Node
+  nodes.push({ id: "center", label: iocValue, type: "center", color: "#58a6ff", icon: "🛡️" });
+  if (riskLevel === "Malicious") nodes[0].color = "#f85149";
+  else if (riskLevel === "Suspicious") nodes[0].color = "#d29922";
+  else if (riskLevel === "Clean") nodes[0].color = "#3fb950";
+
+  // Enrichment Sources
+  const vtMal = parseInt("{{ vt.get('malicious', 0) }}") || 0;
+  if (vtMal > 0) {
+    nodes.push({ id: "vt", label: `VT: ${vtMal} engines`, type: "source", color: "#f85149", icon: "🛡️" });
+  } else if ("{{ vt.get('found') }}" === "True") {
+    nodes.push({ id: "vt", label: "VT: Clean", type: "source", color: "#3fb950", icon: "🛡️" });
+  }
+
+  const abuseConf = parseInt("{{ abuse.get('abuseConfidenceScore', 0) }}") || 0;
+  if (abuseConf > 0) {
+    nodes.push({ id: "abuse", label: `AbuseIPDB: ${abuseConf}%`, type: "source", color: abuseConf >= 50 ? "#f85149" : "#d29922", icon: "🚫" });
+  }
+
+  const pulses = parseInt("{{ otx.get('pulse_count', 0) }}") || 0;
+  if (pulses > 0) {
+    nodes.push({ id: "otx", label: `OTX: ${pulses} pulses`, type: "source", color: "#f85149", icon: "📡" });
+  }
+
+  if ("{{ urlhaus.get('found') }}" === "True") {
+    nodes.push({ id: "uh", label: "URLhaus: Blacklisted", type: "source", color: "#f85149", icon: "☣️" });
+  }
+
+  // Mapped DNS and RDAP Nodes
+  if ("{{ dns.get('found') }}" !== "False" && iocType === "domain") {
+    nodes.push({ id: "dns", label: "Cloudflare DNS Records", type: "passive", color: "#a78bfa", icon: "🌍" });
+  }
+  if ("{{ rdap.get('found') }}" === "True") {
+    nodes.push({ id: "rdap", label: "RDAP/Whois Registry", type: "passive", color: "#a78bfa", icon: "🏢" });
+  }
+
+  // CVE vulnerability indicators
+  if (iocType === "cve" && "{{ cve.get('found') }}" === "True") {
+    if ("{{ cve.get('in_cisa_kev') }}" === "True") {
+      nodes.push({ id: "kev", label: "CISA KEV Exploited", type: "source", color: "#f85149", icon: "🔥" });
+    }
+    const epssScore = parseFloat("{{ cve.get('epss_score', 0.0) }}") || 0.0;
+    if (epssScore > 0.0) {
+      nodes.push({ id: "epss", label: `EPSS: ${epssScore.toFixed(2)}%`, type: "passive", color: "#a78bfa", icon: "📈" });
+    }
+  }
+
+  // Mapped MITRE ATT&CK Tactics
+  {% if mitre %}
+    {% for m in mitre[:2] %}
+      nodes.push({ id: "mitre_{{ loop.index }}", label: "MITRE: {{ m.technique_id }}", type: "mitre", color: "#c084fc", icon: "🗂️" });
+    {% endfor %}
+  {% endif %}
+
+  // Set up Radial Layout Coordinates on SVG (width=500, height=360)
+  const cx = 250;
+  const cy = 175;
+  const radiusX = 170;
+  const radiusY = 110;
+
+  const nodesG = document.getElementById("graphNodes");
+  const linesG = document.getElementById("graphLines");
+
+  // Center node coordinate
+  nodes[0].x = cx;
+  nodes[0].y = cy;
+
+  // Distribute surrounding nodes in an ellipse
+  const count = nodes.length - 1;
+  for (let i = 1; i < nodes.length; i++) {
+    const angle = (2 * Math.PI * (i - 1)) / count - Math.PI / 2; // start from top
+    nodes[i].x = cx + radiusX * Math.cos(angle);
+    nodes[i].y = cy + radiusY * Math.sin(angle);
+  }
+
+  // 1. Draw Connection Lines
+  for (let i = 1; i < nodes.length; i++) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", nodes[0].x);
+    line.setAttribute("y1", nodes[0].y);
+    line.setAttribute("x2", nodes[i].x);
+    line.setAttribute("y2", nodes[i].y);
+    line.setAttribute("stroke", nodes[i].color);
+    line.setAttribute("stroke-opacity", "0.4");
+    linesG.appendChild(line);
+  }
+
+  // 2. Draw Nodes
+  nodes.forEach(node => {
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "node-group");
+    g.style.cursor = "pointer";
+
+    // Glow filter
+    const glow = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    glow.setAttribute("cx", node.x);
+    glow.setAttribute("cy", node.y);
+    glow.setAttribute("r", node.type === "center" ? "24" : "18");
+    glow.setAttribute("fill", node.color);
+    glow.setAttribute("fill-opacity", "0.15");
+    glow.setAttribute("stroke", node.color);
+    glow.setAttribute("stroke-width", "1.5");
+    glow.style.transition = "all 0.2s";
+    
+    // Core circle
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", node.x);
+    circle.setAttribute("cy", node.y);
+    circle.setAttribute("r", node.type === "center" ? "18" : "13");
+    circle.setAttribute("fill", "#090d16");
+    circle.setAttribute("stroke", node.color);
+    circle.setAttribute("stroke-width", "2.5");
+
+    // Text Icon overlay
+    const textIcon = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    textIcon.setAttribute("x", node.x);
+    textIcon.setAttribute("y", node.y + (node.type === "center" ? 5 : 4));
+    textIcon.setAttribute("text-anchor", "middle");
+    textIcon.setAttribute("font-size", node.type === "center" ? "15" : "11");
+    textIcon.textContent = node.icon;
+
+    // Node Label
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", node.x);
+    label.setAttribute("y", node.y + (node.type === "center" ? 40 : 28));
+    label.setAttribute("text-anchor", "middle");
+    label.setAttribute("fill", "#e6edf3");
+    label.setAttribute("font-family", "system-ui, sans-serif");
+    label.setAttribute("font-size", node.type === "center" ? "11.5" : "9.5");
+    label.setAttribute("font-weight", node.type === "center" ? "bold" : "normal");
+    
+    // Crop long labels
+    let trimmedLabel = node.label;
+    if (trimmedLabel.length > 25) trimmedLabel = trimmedLabel.substring(0, 22) + "...";
+    label.textContent = trimmedLabel;
+
+    // Append child elements
+    g.appendChild(glow);
+    g.appendChild(circle);
+    g.appendChild(textIcon);
+    g.appendChild(label);
+    
+    // Hover animation triggers
+    g.addEventListener("mouseenter", () => {
+      glow.setAttribute("fill-opacity", "0.4");
+      glow.setAttribute("r", node.type === "center" ? "32" : "24");
+      label.setAttribute("fill", node.color);
+    });
+    g.addEventListener("mouseleave", () => {
+      glow.setAttribute("fill-opacity", "0.15");
+      glow.setAttribute("r", node.type === "center" ? "24" : "18");
+      label.setAttribute("fill", "#e6edf3");
+    });
+
+    nodesG.appendChild(g);
+  });
+});
+</script>
+
+<style>
+/* Subtle micro-animations for risk severity elements */
+@keyframes pulseGlow {
+  0% { transform: scale(1); filter: opacity(0.85); }
+  50% { transform: scale(1.03); filter: opacity(1); }
+  100% { transform: scale(1); filter: opacity(0.85); }
+}
+.animate-pulse {
+  animation: pulseGlow 2s infinite ease-in-out;
+}
+.score-ring svg {
+  transform: rotate(-90deg);
+}
+.score-ring .score-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.score-ring {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto;
+}
+.nav-tabs .nav-link:hover {
+  border-bottom: 2px solid rgba(88, 166, 255, 0.5);
+  color: var(--accent) !important;
+}
+.nav-tabs .nav-link.active {
+  border-bottom: 2px solid var(--accent) !important;
+  color: #fff !important;
+}
+</style>
+{% endblock %}

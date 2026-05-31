@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}Home{% endblock %}
+{% block topbar_title %}🏠 Home — Threat Intelligence Overview{% endblock %}
+{% block topbar_actions %}
+  <a href="/lookup" class="btn-primary-custom" style="text-decoration:none;">
+    <i class="bi bi-plus-lg"></i> New Analysis
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="card-dark mb-4" style="background: linear-gradient(135deg,#0d1117 0%,#1a1f2e 100%); border-color:#30363d;">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    <span style="font-size:2.5rem;">🛡️</span>
+    <div>
+      <h1 style="font-size:1.5rem;font-weight:700;margin:0;">Automated IOC Threat Intelligence Analyzer</h1>
+      <p style="color:var(--muted);margin:4px 0 0;font-size:.85rem;">
+        CY334 L · Department of Cyber Security · Instructor: Ma'am Laraib Javed
+      </p>
+    </div>
+  </div>
+  <p style="color:var(--muted);max-width:640px;font-size:.88rem;line-height:1.6;margin:0;">
+    Analyze IP addresses, domains, URLs, and file hashes against VirusTotal, AbuseIPDB,
+    AlienVault OTX, and URLhaus to detect malicious indicators in real time.
+  </p>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(88,166,255,.15);color:var(--accent);">
+        <i class="bi bi-database"></i>
+      </div>
+      <div>
+        <div class="stat-num">{{ stats.total }}</div>
+        <div class="stat-label">Total Analyzed</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(248,81,73,.15);color:#f85149;">
+        <i class="bi bi-exclamation-triangle"></i>
+      </div>
+      <div>
+        <div class="stat-num" style="color:#f85149;">{{ stats.malicious }}</div>
+        <div class="stat-label">Malicious</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(210,153,34,.15);color:#d29922;">
+        <i class="bi bi-question-circle"></i>
+      </div>
+      <div>
+        <div class="stat-num" style="color:#d29922;">{{ stats.suspicious }}</div>
+        <div class="stat-label">Suspicious</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(63,185,80,.15);color:#3fb950;">
+        <i class="bi bi-check-circle"></i>
+      </div>
+      <div>
+        <div class="stat-num" style="color:#3fb950;">{{ stats.clean }}</div>
+        <div class="stat-label">Clean</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Quick Lookup -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <h5><i class="bi bi-search"></i> Quick IOC Lookup</h5>
+      <form action="/analyze" method="get">
+        <div style="display:flex;gap:8px;">
+          <input name="ioc" class="form-ctrl" placeholder="Enter IP, domain, URL, or hash…" required />
+          <button type="submit" class="btn-primary-custom" style="white-space:nowrap;">
+            <i class="bi bi-arrow-right"></i> Analyze
+          </button>
+        </div>
+      </form>
+      <div style="margin-top:14px;">
+        <p style="font-size:.78rem;color:var(--muted);margin-bottom:8px;">Supported IOC types:</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="tag"><i class="bi bi-hdd-network"></i> IP Address</span>
+          <span class="tag"><i class="bi bi-globe"></i> Domain</span>
+          <span class="tag"><i class="bi bi-link-45deg"></i> URL</span>
+          <span class="tag"><i class="bi bi-file-earmark-binary"></i> MD5 Hash</span>
+          <span class="tag"><i class="bi bi-file-earmark-binary"></i> SHA1 Hash</span>
+          <span class="tag"><i class="bi bi-file-earmark-binary"></i> SHA256 Hash</span>
+          <span class="tag"><i class="bi bi-envelope"></i> Email</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <h5><i class="bi bi-clock-history"></i> Recent Analyses</h5>
+      {% if recent %}
+        <table class="tbl">
+          <thead>
+            <tr><th>IOC</th><th>Type</th><th>Risk</th><th>Score</th></tr>
+          </thead>
+          <tbody>
+            {% for r in recent %}
+            <tr>
+              <td>
+                <a href="/analyze?ioc={{ r.value }}" class="mono" style="font-size:.8rem;">
+                  {{ r.value[:40] }}{% if r.value|length > 40 %}…{% endif %}
+                </a>
+              </td>
+              <td><span style="color:var(--muted);font-size:.78rem;">{{ r.ioc_type }}</span></td>
+              <td>
+                <span class="risk-badge badge-{{ r.risk_level|lower }}">{{ r.level_icon() }} {{ r.risk_level }}</span>
+              </td>
+              <td><strong>{{ r.risk_score }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div style="text-align:right;margin-top:10px;">
+          <a href="/history" style="font-size:.8rem;">View all →</a>
+        </div>
+      {% else %}
+        <div style="text-align:center;padding:30px;color:var(--muted);">
+          <i class="bi bi-inbox" style="font-size:2rem;"></i>
+          <p style="margin-top:8px;font-size:.85rem;">No analyses yet. Start by looking up an IOC!</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Feature cards -->
+<div class="row g-3 mt-1">
+  {% set features = [
+    ('bi-shield-check','VirusTotal','70+ antivirus & URL scanners in one query.','rgba(88,166,255,.1)','var(--accent)'),
+    ('bi-ban','AbuseIPDB','Community IP abuse reports & confidence scores.','rgba(248,81,73,.1)','#f85149'),
+    ('bi-broadcast','AlienVault OTX','Global threat intel pulses and IoC feeds.','rgba(124,58,237,.1)','#a78bfa'),
+    ('bi-database-exclamation','URLhaus','Malware URL blacklist maintained by abuse.ch.','rgba(210,153,34,.1)','#d29922'),
+  ] %}
+  {% for icon, name, desc, bg, fg in features %}
+  <div class="col-6 col-lg-3">
+    <div class="card-dark" style="background:{{ bg }};">
+      <i class="bi {{ icon }}" style="font-size:1.5rem;color:{{ fg }};"></i>
+      <div style="font-weight:600;margin:8px 0 4px;">{{ name }}</div>
+      <div style="font-size:.78rem;color:var(--muted);">{{ desc }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

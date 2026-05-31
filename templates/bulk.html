@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}Bulk Analysis{% endblock %}
+{% block topbar_title %}<i class="bi bi-layers"></i> Bulk IOC Analysis{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-dark">
+      <h5><i class="bi bi-layers"></i> Bulk Input</h5>
+      <p style="color:var(--muted);font-size:.83rem;margin-bottom:14px;">
+        Enter one IOC per line (or comma-separated). Max 50 IOCs per batch.
+      </p>
+      <form method="post">
+        <div class="mb-3">
+          <textarea name="ioc_list" class="form-ctrl mono" rows="12"
+            placeholder="8.8.8.8&#10;malicious-domain.com&#10;https://phishing.ru/login&#10;d41d8cd98f00b204e9800998ecf8427e"></textarea>
+        </div>
+        <button type="submit" class="btn-primary-custom" style="width:100%;">
+          <i class="bi bi-play-fill"></i> Run Bulk Analysis
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if results %}
+      <!-- Summary -->
+      {% set mal = results|selectattr('level','equalto','Malicious')|list|length %}
+      {% set sus = results|selectattr('level','equalto','Suspicious')|list|length %}
+      {% set cln = results|selectattr('level','equalto','Clean')|list|length %}
+      <div class="row g-2 mb-3">
+        <div class="col-4">
+          <div class="stat-card" style="padding:12px 14px;">
+            <div class="stat-icon" style="width:36px;height:36px;font-size:1rem;background:rgba(248,81,73,.15);color:#f85149;">
+              <i class="bi bi-exclamation-triangle"></i></div>
+            <div><div class="stat-num" style="font-size:1.4rem;color:#f85149;">{{ mal }}</div>
+              <div class="stat-label">Malicious</div></div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="stat-card" style="padding:12px 14px;">
+            <div class="stat-icon" style="width:36px;height:36px;font-size:1rem;background:rgba(210,153,34,.15);color:#d29922;">
+              <i class="bi bi-question-circle"></i></div>
+            <div><div class="stat-num" style="font-size:1.4rem;color:#d29922;">{{ sus }}</div>
+              <div class="stat-label">Suspicious</div></div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="stat-card" style="padding:12px 14px;">
+            <div class="stat-icon" style="width:36px;height:36px;font-size:1rem;background:rgba(63,185,80,.15);color:#3fb950;">
+              <i class="bi bi-check-circle"></i></div>
+            <div><div class="stat-num" style="font-size:1.4rem;color:#3fb950;">{{ cln }}</div>
+              <div class="stat-label">Clean</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-dark">
+        <h5>Results ({{ results|length }} IOCs)</h5>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>#</th><th>IOC</th><th>Type</th><th>Risk</th><th>Score</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+            <tr>
+              <td style="color:var(--muted);">{{ loop.index }}</td>
+              <td class="mono" style="font-size:.78rem;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                {{ r.value }}
+              </td>
+              <td><span style="color:var(--muted);font-size:.75rem;">
+                {% if r.error %}—{% else %}{{ r.type }}{% endif %}
+              </span></td>
+              <td>
+                {% if r.error %}
+                  <span class="risk-badge badge-unknown">❓ Unknown</span>
+                {% else %}
+                  <span class="risk-badge badge-{{ r.level|lower }}">
+                    {% if r.level=='Malicious' %}🔴{% elif r.level=='Suspicious' %}🟠{% else %}🟢{% endif %}
+                    {{ r.level }}
+                  </span>
+                {% endif %}
+              </td>
+              <td>
+                {% if not r.error %}<strong>{{ r.score }}</strong>{% else %}—{% endif %}
+              </td>
+              <td>
+                {% if not r.error %}
+                  <a href="/analyze?ioc={{ r.value }}" style="font-size:.75rem;">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="card-dark" style="text-align:center;padding:60px;color:var(--muted);">
+        <i class="bi bi-layers" style="font-size:3rem;"></i>
+        <p style="margin-top:12px;">Submit a list of IOCs to see results here.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

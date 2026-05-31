@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% block title %}Settings{% endblock %}
+{% block topbar_title %}<i class="bi bi-gear"></i> Settings{% endblock %}
+
+{% block content %}
+<div style="max-width:600px;">
+  <div class="card-dark mb-3">
+    <h5><i class="bi bi-key"></i> API Keys</h5>
+    <p style="color:var(--muted);font-size:.83rem;margin-bottom:16px;">
+      Add your API keys to enable real enrichment. URLhaus works without a key.
+    </p>
+    <form method="post">
+      <!-- VirusTotal -->
+      <div class="mb-4">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:1rem;">🛡️</span>
+          <label style="font-weight:600;font-size:.88rem;">VirusTotal API Key</label>
+          <a href="https://www.virustotal.com/gui/user/apikey" target="_blank"
+             style="font-size:.72rem;margin-left:auto;color:var(--muted);">
+            Get free key →
+          </a>
+        </div>
+        <input type="password" name="vt_api_key" class="form-ctrl"
+               placeholder="Enter VirusTotal API key…"
+               value="{{ settings.get('vt_api_key','') }}" autocomplete="off" />
+        <p style="color:var(--muted);font-size:.72rem;margin-top:4px;">
+          Supports IP, domain, URL, and file hash lookups. Free tier: 4 req/min.
+        </p>
+      </div>
+
+      <!-- AbuseIPDB -->
+      <div class="mb-4">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:1rem;">🚫</span>
+          <label style="font-weight:600;font-size:.88rem;">AbuseIPDB API Key</label>
+          <a href="https://www.abuseipdb.com/api" target="_blank"
+             style="font-size:.72rem;margin-left:auto;color:var(--muted);">
+            Get free key →
+          </a>
+        </div>
+        <input type="password" name="abuse_api_key" class="form-ctrl"
+               placeholder="Enter AbuseIPDB API key…"
+               value="{{ settings.get('abuse_api_key','') }}" autocomplete="off" />
+        <p style="color:var(--muted);font-size:.72rem;margin-top:4px;">
+          IP reputation only. Free tier: 1000 req/day.
+        </p>
+      </div>
+
+      <!-- OTX -->
+      <div class="mb-4">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:1rem;">📡</span>
+          <label style="font-weight:600;font-size:.88rem;">AlienVault OTX API Key</label>
+          <a href="https://otx.alienvault.com/api" target="_blank"
+             style="font-size:.72rem;margin-left:auto;color:var(--muted);">
+            Get free key →
+          </a>
+        </div>
+        <input type="password" name="otx_api_key" class="form-ctrl"
+               placeholder="Enter OTX API key…"
+               value="{{ settings.get('otx_api_key','') }}" autocomplete="off" />
+        <p style="color:var(--muted);font-size:.72rem;margin-top:4px;">
+          OTX is also usable without a key (limited). Free tier available.
+        </p>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Cache -->
+      <div class="mb-4">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:1rem;">⚡</span>
+          <label style="font-weight:600;font-size:.88rem;">Cache Duration (hours)</label>
+        </div>
+        <input type="number" name="cache_hours" class="form-ctrl"
+               value="{{ settings.get('cache_hours','24') }}" min="0" max="168" style="max-width:120px;" />
+        <p style="color:var(--muted);font-size:.72rem;margin-top:4px;">
+          Re-use results for the same IOC within this window. Set 0 to always re-query.
+        </p>
+      </div>
+
+      <button type="submit" class="btn-primary-custom">
+        <i class="bi bi-save"></i> Save Settings
+      </button>
+    </form>
+  </div>
+
+  <!-- Info card -->
+  <div class="card-dark" style="background:rgba(88,166,255,.05);">
+    <h5><i class="bi bi-info-circle"></i> About</h5>
+    <div style="font-size:.82rem;color:var(--muted);line-height:1.7;">
+      <strong style="color:var(--text);">Automated IOC Threat Intelligence Analyzer</strong><br>
+      Course: CY334 L — Cyber Threat Intelligence Lab<br>
+      Instructor: Ma'am Laraib Javed<br>
+      <br>
+      <strong style="color:var(--text);">Authors:</strong><br>
+      Anas Zeeshan — Reg. 231250<br>
+      Faisal Ali &nbsp;&nbsp;&nbsp; — Reg. 231320<br>
+      Section A | Department of Cyber Security
+    </div>
+  </div>
+</div>
+{% endblock %}
