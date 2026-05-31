@@ -1,10 +1,6 @@
 # 🛡️ Automated IOC Threat Intelligence Analyzer
 
-**CY334 L — Cyber Threat Intelligence Lab**  
-Department of Cyber Security  
-Instructor: Ma'am Laraib Javed  
-Authors: Anas Zeeshan (231250) & Faisal Ali (231320) | Section A
-
+Authors: Anas Zeeshan
 ---
 
 ## 📋 Overview
